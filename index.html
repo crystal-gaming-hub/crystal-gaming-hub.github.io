@@ -20,19 +20,20 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <option value="300">English Pool - 1 Hour - ₹300</option>
 <option value="100">8 Ball Pool - 30 Minutes - ₹100</option>
 <option value="250">French Pool - 1 Hour - ₹250</option>
-<option value="250">Kids Soft Play - 1 Kid - ₹250</option>
-<option value="450">Kids Soft Play - 2 Kids - ₹450</option>
-<option value="650">Kids Soft Play - 3 Kids - ₹650</option>
-<option value="800">Kids Soft Play - 4 Kids - ₹800</option>
-<option value="1000">Kids Soft Play - 5 Kids - ₹1000</option>
-<option value="1200">Kids Soft Play - 6 Kids - ₹1200</option>
+<option value="250">Kids Soft Play - 1 Kid - 1 Hour - ₹250</option>
+<option value="450">Kids Soft Play - 2 Kids - 1 Hour - ₹450</option>
+<option value="650">Kids Soft Play - 3 Kids - 1 Hour - ₹650</option>
+<option value="800">Kids Soft Play - 4 Kids - 1 Hour - ₹800</option>
+<option value="1000">Kids Soft Play - 5 Kids - 1 Hour - ₹1000</option>
+<option value="1200">Kids Soft Play - 6 Kids - 1 Hour - ₹1200</option>
 </select>
 <input id="time" placeholder="Timings, jaise 4:00 to 5:00">
 <input id="price" type="number" value="300" placeholder="Price">
 <input id="cash" type="number" placeholder="Cash kitna diya">
+<input id="online" type="number" placeholder="Online kitna diya">
 <button id="add">Add Entry</button>
-<div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0</div>
-<table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th></th></tr></thead>
+<div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
+<table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -40,20 +41,35 @@ import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy}fro
 const firebaseConfig={apiKey:"AIzaSyDZDi-pR0VxsSs-8QGm7LTY1ixNrRoFXPg",authDomain:"crystal-gaming-hub.firebaseapp.com",projectId:"crystal-gaming-hub",storageBucket:"crystal-gaming-hub.firebasestorage.app",messagingSenderId:"78805603651",appId:"1:78805603651:web:c6c6107fac48016d724bf6"};
 const db=getFirestore(initializeApp(firebaseConfig));
 const $=id=>document.getElementById(id);
-$("game").onchange=()=>$("price").value=$("game").value;
+function hours(){
+ let m=$("time").value.match(/(\d{1,2})(?::(\d{2}))?\s*(?:to|-)\s*(\d{1,2})(?::(\d{2}))?/i);
+ if(!m)return 0;
+ let s=(+m[1]%12)*60+(+m[2]||0),e=(+m[3]%12)*60+(+m[4]||0),d=e-s;
+ if(d<=0)d+=720;
+ return d/60;
+}
+function autoPrice(){
+ let rate=+$("game").value,h=hours()||1;
+ if($("game").options[$("game").selectedIndex].text.includes("30 Minutes"))rate*=2;
+ $("price").value=Math.round(rate*h);
+}
+$("game").onchange=autoPrice;
+$("time").oninput=autoPrice;
 $("add").onclick=async()=>{
- let p=+$("price").value||0,c=+$("cash").value||0;
- if(!$("cust").value)return alert("Customer name likho");
+ let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0;
+ if(!$("cust").value.trim())return alert("Customer name likho");
+ if(!hours())return alert("Time sahi likho, jaise 4:00 to 6:00");
+ if(c+o>p)return alert("Cash + Online, Price se zyada hai");
  try{
- await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:p-c,created:Date.now()});
- $("cust").value="";$("time").value="";$("cash").value="";
+ await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o,created:Date.now()});
+ $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";autoPrice();
  }catch(e){alert("Save nahi hua: "+e.message)}
 };
 window.delEntry=async id=>{if(confirm("Delete karein?"))await deleteDoc(doc(db,"entries",id))};
 onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
- let t=0,c=0,o=0;$("rows").innerHTML="";
- s.forEach(d=>{let e=d.data();t+=e.price;c+=e.cash;o+=e.online;
- $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button></td></tr>`});
- $("total").innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o}`;
+ let t=0,c=0,o=0,du=0;$("rows").innerHTML="";
+ s.forEach(d=>{let e=d.data(),due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
+ $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td>₹${due}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button></td></tr>`});
+ $("total").innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} | Due: ₹${du}`;
 },e=>alert("Record load nahi hua: "+e.message));
 </script></body></html>
