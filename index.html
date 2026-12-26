@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crystal Gaming Hub</title>
+<style>
+body{font-family:Arial;background:#111;color:#fff;margin:0;padding:15px}
+h1{text-align:center;color:#4dd0e1}
+input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:0;font-size:16px;box-sizing:border-box}
+button{background:#00bfa5;color:#fff;font-weight:bold}
+table{width:100%;border-collapse:collapse;background:#222;font-size:13px}
+td,th{border:1px solid #444;padding:7px;text-align:left}
+.total{background:#222;padding:12px;border-radius:8px;margin:12px 0;font-size:17px}
+.del{background:#c62828;padding:6px}
+</style></head><body>
+<h1>Crystal Gaming Hub</h1>
+<input id="name" placeholder="Customer Name">
+<select id="game" onchange="setPrice()">
+<option value="300">PS5 - 2 Members - 1 Hour - ₹300</option>
+<option value="150">PS4 - 1 Member - 1 Hour - ₹150</option>
+<option value="300">English Pool - 1 Hour - ₹300</option>
+<option value="100">8 Ball Pool - 30 Minutes - ₹100</option>
+<option value="250">French Pool - 1 Hour - ₹250</option>
+<option value="250">Kids Soft Play - 1 Kid - ₹250</option>
+<option value="450">Kids Soft Play - 2 Kids - ₹450</option>
+<option value="650">Kids Soft Play - 3 Kids - ₹650</option>
+<option value="800">Kids Soft Play - 4 Kids - ₹800</option>
+<option value="1000">Kids Soft Play - 5 Kids - ₹1000</option>
+<option value="1200">Kids Soft Play - 6 Kids - ₹1200</option>
+</select>
+<input id="time" placeholder="Timings, jaise 4:00 to 5:00">
+<input id="price" type="number" value="300" placeholder="Price">
+<input id="cash" type="number" placeholder="Cash kitna diya">
+<button onclick="addEntry()">Add Entry</button>
+<div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0</div>
+<table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th></th></tr></thead>
+<tbody id="rows"></tbody></table>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyDZDi-pR0VxsSs-8QGm7LTY1ixNrRoFXPg",authDomain:"crystal-gaming-hub.firebaseapp.com",projectId:"crystal-gaming-hub",storageBucket:"crystal-gaming-hub.firebasestorage.app",messagingSenderId:"78805603651",appId:"1:78805603651:web:c6c6107fac48016d724bf6"};
+const db=getFirestore(initializeApp(firebaseConfig));
+window.setPrice=()=>price.value=game.value;
+window.addEntry=async()=>{
+ let p=+price.value||0,c=+cash.value||0;
+ if(!name.value)return alert("Customer name likho");
+ await addDoc(collection(db,"entries"),{name:name.value,game:game.options[game.selectedIndex].text.split(" - ₹")[0],time:time.value,price:p,cash:c,online:p-c,created:Date.now()});
+ name.value="";time.value="";cash.value="";
+};
+window.delEntry=async id=>{if(confirm("Delete karein?"))await deleteDoc(doc(db,"entries",id))};
+onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
+ let t=0,c=0,o=0;rows.innerHTML="";
+ s.forEach(d=>{let e=d.data();t+=e.price;c+=e.cash;o+=e.online;
+ rows.innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button></td></tr>`});
+ total.innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o}`;
+});
+</script></body></html>
