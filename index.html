@@ -135,3 +135,28 @@ let msg='*Crystal Gaming*\nDate: '+new Date().toLocaleDateString('en-IN')+'\nNam
 window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
 },true);
 </script>
+<script>
+let sp=document.createElement('input');
+sp.id='socks';sp.type='number';sp.min='0';
+sp.placeholder='Socks pair (₹30/pair)';
+sp.style='width:100%;padding:12px;margin:6px 0;font-size:16px;box-sizing:border-box';
+document.getElementById('price').after(sp);
+let lastS=0;
+sp.oninput=()=>{
+  let n=+sp.value||0,pr=document.getElementById('price');
+  pr.value=(+pr.value||0)+(n-lastS)*30;
+  lastS=n;
+};
+function reAdd(){
+  let n=+sp.value||0,pr=document.getElementById('price');
+  if(n)pr.value=(+pr.value||0)+n*30;
+  lastS=n;
+}
+document.getElementById('game').addEventListener('change',reAdd);
+document.getElementById('time').addEventListener('input',reAdd);
+document.getElementById('add').addEventListener('click',()=>{
+  setTimeout(()=>{
+    if(!document.getElementById('cust').value){sp.value='';lastS=0;}
+  },800);
+});
+</script>
