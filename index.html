@@ -100,3 +100,21 @@ r.cells[6].append(document.createElement('br'),b);
 new MutationObserver(addBtns).observe(document.getElementById('rows'),{childList:true});
 addBtns();
 </script></body></html>
+<script>
+function addWa(){
+document.querySelectorAll('#rows tr').forEach(r=>{
+if(r.dataset.w)return;r.dataset.w=1;
+let b=document.createElement('button');
+b.textContent='WhatsApp';
+b.style='background:#25D366;color:#fff;border:0;border-radius:6px;padding:6px;margin-top:4px';
+b.onclick=()=>{
+let c=[...r.cells].map(x=>x.innerText.split('\n')[0].trim());
+let msg='*Crystal Gaming*\nDate: '+new Date().toLocaleDateString('en-IN')+'\nName: '+c[0]+'\nGame: '+c[1]+'\nTime: '+c[2]+'\nPrice: '+c[3]+'\nCash: '+c[4]+'\nOnline: '+c[5]+'\nDue: '+c[6]+'\nThank you!';
+window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+};
+r.cells[6].append(document.createElement('br'),b);
+});
+}
+new MutationObserver(addWa).observe(document.getElementById('rows'),{childList:true});
+addWa();
+</script>
