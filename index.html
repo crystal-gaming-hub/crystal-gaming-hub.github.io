@@ -118,3 +118,20 @@ r.cells[6].append(document.createElement('br'),b);
 new MutationObserver(addWa).observe(document.getElementById('rows'),{childList:true});
 addWa();
 </script>
+<script>
+document.addEventListener('click',function(e){
+if(e.target.textContent!=='WhatsApp')return;
+e.preventDefault();e.stopPropagation();
+let r=e.target.closest('tr');
+let name=r.cells[0].innerText.split('\n')[0].trim();
+let saved=localStorage.getItem('wa_'+name)||'';
+let num=prompt(name+' ka WhatsApp number likho (10 digit)',saved);
+if(!num)return;
+num=num.replace(/\D/g,'');
+if(num.length==10)num='91'+num;
+localStorage.setItem('wa_'+name,num);
+let c=[...r.cells].map(x=>x.innerText.split('\n')[0].trim());
+let msg='*Crystal Gaming*\nDate: '+new Date().toLocaleDateString('en-IN')+'\nName: '+c[0]+'\nGame: '+c[1]+'\nTime: '+c[2]+'\nPrice: '+c[3]+'\nCash: '+c[4]+'\nOnline: '+c[5]+'\nDue: '+c[6]+'\nThank you!';
+window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
+},true);
+</script>
