@@ -31,6 +31,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <input id="price" type="number" value="300" placeholder="Price">
 <input id="cash" type="number" placeholder="Cash Paid">
 <input id="online" type="number" placeholder="Online Paid">
+ <input id="discount" type="number" placeholder="Discount ₹ (direct minus)">
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
 <table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
@@ -56,12 +57,12 @@ function autoPrice(){
 $("game").onchange=autoPrice;
 $("time").oninput=autoPrice;
 $("add").onclick=async()=>{
- let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0;
+ let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0,d=+$("discount").value||0;
  if(!$("cust").value.trim())return alert("Enter Customer name ");
  if(!hours())return alert("Enter correct time, e.g. 4:00 to 6:00");
- if(c+o>p)return alert("Cash + Online, more than price");
+ if(c+o+d>p)return alert("Cash + Online, more than price");
  try{
- await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o,created:Date.now()});
+ await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o-d,discount:d,created:Date.now()});
  $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";autoPrice();
  }catch(e){alert("Not saved: "+e.message)}
 };
@@ -76,20 +77,19 @@ onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
 onSnapshot(collection(db,"entries"),s=>{allEntries=s.docs.map(d=>({id:d.id,...d.data()}))});
 window.payDue=async id=>{
 let e=allEntries.find(x=>x.id==id);
-if(!e||!e.due)return alert("no due");
-let amt=prompt(e.name+" 's Due is Rs"+e.due+" how much paid?",e.due);
-if(amt===null)return;
-amt=+amt;
-if(!(amt>0))return alert("Enter correct amount");
-if(amt>e.due)amt=e.due;
-let mode=prompt("Cash or Online? C = Cash, O = Online","C");
-if(mode===null)return;
-let cash=e.cash,online=e.online;
-if(mode.toUpperCase().startsWith("O"))online+=amt;else cash+=amt;
+if(!e)return;
+let name=prompt("Customer Name",e.name);if(name===null)return;
+let game=prompt("Game",e.game);if(game===null)return;
+let time=prompt("Timings",e.time);if(time===null)return;
+let price=Number(prompt("Amount Rs",e.price));if(!(price>=0))return alert("Enter correct amount");
+let cash=Number(prompt("Cash Paid Rs",e.cash));if(!(cash>=0))return alert("Enter correct amount");
+let online=Number(prompt("Online Paid Rs",e.online));if(!(online>=0))return alert("Enter correct amount");
+e.name=name;e.game=game;e.time=time;e.price=price;
+let amt=price-cash-online;if(amt<0)amt=0;
 let {id:old,...data}=e;
 await deleteDoc(doc(db,"entries",id));
-await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:e.due-amt});
-alert("Saved. remaining Due Rs"+(e.due-amt));
+await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:amt});
+alert("Saved. remaining Due Rs"+(amt));
 };
 </script><script>
 let rb=document.createElement('button');
