@@ -85,7 +85,7 @@ let price=Number(prompt("Amount Rs",e.price));if(!(price>=0))return alert("Enter
 let cash=Number(prompt("Cash Paid Rs",e.cash));if(!(cash>=0))return alert("Enter correct amount");
 let online=Number(prompt("Online Paid Rs",e.online));if(!(online>=0))return alert("Enter correct amount");
 e.name=name;e.game=game;e.time=time;e.price=price;
-let amt=price-cash-online;if(amt<0)amt=0;
+e.discount=+prompt("Discount Rs",e.discount||0)||0;let amt=price-cash-online-e.discount;if(amt<0)amt=0;
 let {id:old,...data}=e;
 await deleteDoc(doc(db,"entries",id));
 await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:amt});
