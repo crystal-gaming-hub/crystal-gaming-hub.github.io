@@ -63,7 +63,7 @@ $("add").onclick=async()=>{
  if(c+o+d>p)return alert("Cash + Online, more than price");
  try{
  await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o-d,discount:d,created:Date.now()});
- $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";autoPrice();
+ $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";$("discount").value="";autoPrice();
  }catch(e){alert("Not saved: "+e.message)}
 };
 window.delEntry=async id=>{if(confirm("Delete this entry?"))await deleteDoc(doc(db,"entries",id))};
