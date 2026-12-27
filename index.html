@@ -72,4 +72,31 @@ onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
  $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td>₹${due}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button></td></tr>`});
  $("total").innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} | Due: ₹${du}`;
 },e=>alert("Record load nahi hua: "+e.message));
+</script><script>
+let rb=document.createElement('button');
+rb.textContent='🖨 Din ki Report Print / PDF';
+rb.style='width:100%;padding:14px;margin:10px 0;font-size:18px;background:#6a1b9a;color:#fff;border:0;border-radius:10px';
+document.getElementById('total').after(rb);
+function openPrint(title,body){
+let x=window.open('','_blank');
+x.document.write('<html><head><title>'+title+'</title><style>body{font-family:Arial;padding:16px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:7px;text-align:left}h2{text-align:center}@media print{button{display:none}}</style></head><body><h2>Crystal Gaming</h2>'+body+'<br><button onclick="window.print()" style="width:100%;padding:14px;font-size:18px">Print / PDF Save Karo</button></body></html>');
+x.document.close();
+}
+function clean(r){return [...r.cells].map(x=>x.innerText.split('\n')[0].trim())}
+rb.onclick=()=>{
+let rows=[...document.querySelectorAll('#rows tr')].map(r=>'<tr><td>'+clean(r).slice(0,7).join('</td><td>')+'</td></tr>').join('');
+openPrint('Crystal Report','<p><b>Date:</b> '+new Date().toLocaleDateString('en-IN')+'</p><table><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>'+rows+'</table><h3>'+document.getElementById('total').innerText+'</h3>');
+};
+function addBtns(){
+document.querySelectorAll('#rows tr').forEach(r=>{
+if(r.dataset.p)return;r.dataset.p=1;
+let b=document.createElement('button');b.textContent='🖨 Slip';
+b.onclick=()=>{let c=clean(r);
+openPrint('Crystal Bill','<p><b>Date:</b> '+new Date().toLocaleDateString('en-IN')+'</p><table><tr><td><b>Name</b></td><td>'+c[0]+'</td></tr><tr><td><b>Game</b></td><td>'+c[1]+'</td></tr><tr><td><b>Time</b></td><td>'+c[2]+'</td></tr><tr><td><b>Price</b></td><td>₹'+c[3]+'</td></tr><tr><td><b>Cash</b></td><td>₹'+c[4]+'</td></tr><tr><td><b>Online</b></td><td>₹'+c[5]+'</td></tr><tr><td><b>Due</b></td><td>₹'+c[6]+'</td></tr></table>');
+};
+r.cells[6].append(document.createElement('br'),b);
+});
+}
+new MutationObserver(addBtns).observe(document.getElementById('rows'),{childList:true});
+addBtns();
 </script></body></html>
