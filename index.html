@@ -27,10 +27,10 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <option value="1000">Kids Soft Play - 5 Kids - 1 Hour - ₹1000</option>
 <option value="1200">Kids Soft Play - 6 Kids - 1 Hour - ₹1200</option>
 </select>
-<input id="time" placeholder="Timings, jaise 4:00 to 5:00">
+<input id="time" placeholder="Timings, e.g. 4:00 to 5:00">
 <input id="price" type="number" value="300" placeholder="Price">
-<input id="cash" type="number" placeholder="Cash kitna diya">
-<input id="online" type="number" placeholder="Online kitna diya">
+<input id="cash" type="number" placeholder="Cash Paid">
+<input id="online" type="number" placeholder="Online Paid">
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
 <table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
@@ -57,43 +57,43 @@ $("game").onchange=autoPrice;
 $("time").oninput=autoPrice;
 $("add").onclick=async()=>{
  let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0;
- if(!$("cust").value.trim())return alert("Customer name likho");
- if(!hours())return alert("Time sahi likho, jaise 4:00 to 6:00");
- if(c+o>p)return alert("Cash + Online, Price se zyada hai");
+ if(!$("cust").value.trim())return alert("Enter Customer name ");
+ if(!hours())return alert("Enter correct time, e.g. 4:00 to 6:00");
+ if(c+o>p)return alert("Cash + Online, more than price");
  try{
  await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o,created:Date.now()});
  $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";autoPrice();
- }catch(e){alert("Save nahi hua: "+e.message)}
+ }catch(e){alert("Not saved: "+e.message)}
 };
-window.delEntry=async id=>{if(confirm("Delete karein?"))await deleteDoc(doc(db,"entries",id))};
+window.delEntry=async id=>{if(confirm("Delete this entry?"))await deleteDoc(doc(db,"entries",id))};
 onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
  let t=0,c=0,o=0,du=0;$("rows").innerHTML="";
  s.forEach(d=>{let e=d.data(),due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
  $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td>₹${due}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button><button onclick="payDue('${d.id}')">Edit</button></td></tr>`});
  $("total").innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} | Due: ₹${du}`;
-},e=>alert("Record load nahi hua: "+e.message));
+},e=>alert("Record not loaded: "+e.message));
  let allEntries=[];
 onSnapshot(collection(db,"entries"),s=>{allEntries=s.docs.map(d=>({id:d.id,...d.data()}))});
 window.payDue=async id=>{
 let e=allEntries.find(x=>x.id==id);
-if(!e||!e.due)return alert("Due nahi hai");
-let amt=prompt(e.name+" ka Due Rs"+e.due+" hai. Kitna paid kiya?",e.due);
+if(!e||!e.due)return alert("no due");
+let amt=prompt(e.name+" 's Due is Rs"+e.due+" how much paid?",e.due);
 if(amt===null)return;
 amt=+amt;
-if(!(amt>0))return alert("Sahi amount likho");
+if(!(amt>0))return alert("Enter correct amount");
 if(amt>e.due)amt=e.due;
-let mode=prompt("Cash mila ya Online? C = Cash, O = Online","C");
+let mode=prompt("Cash or Online? C = Cash, O = Online","C");
 if(mode===null)return;
 let cash=e.cash,online=e.online;
 if(mode.toUpperCase().startsWith("O"))online+=amt;else cash+=amt;
 let {id:old,...data}=e;
 await deleteDoc(doc(db,"entries",id));
 await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:e.due-amt});
-alert("Save ho gaya. Bacha Due Rs"+(e.due-amt));
+alert("Saved. remaining Due Rs"+(e.due-amt));
 };
 </script><script>
 let rb=document.createElement('button');
-rb.textContent='🖨 Din ki Report Print / PDF';
+rb.textContent='🖨 Daily Report Print / PDF';
 rb.style='width:100%;padding:14px;margin:10px 0;font-size:18px;background:#6a1b9a;color:#fff;border:0;border-radius:10px';
 document.getElementById('total').after(rb);
 function openPrint(title,body){
@@ -144,7 +144,7 @@ e.preventDefault();e.stopPropagation();
 let r=e.target.closest('tr');
 let name=r.cells[0].innerText.split('\n')[0].trim();
 let saved=localStorage.getItem('wa_'+name)||'';
-let num=prompt(name+' ka WhatsApp number likho (10 digit)',saved);
+let num=prompt(name+'s WhatsApp number  (10 digit)',saved);
 if(!num)return;
 num=num.replace(/\D/g,'');
 if(num.length==10)num='91'+num;
@@ -179,20 +179,20 @@ document.getElementById('add').addEventListener('click',()=>{
   },800);
 });window.payDue=async id=>{
 let e=allEntries.find(x=>x.id==id);
-if(!e||!e.due)return alert("Due nahi hai");
-let amt=prompt(e.name+" ka Due Rs"+e.due+" hai. Kitna paid kiya?",e.due);
+if(!e||!e.due)return alert("no due");
+let amt=prompt(e.name+" 's Due is Rs"+e.due+" how much paid?",e.due);
 if(amt===null)return;
 amt=+amt;
-if(!(amt>0))return alert("Sahi amount likho");
+if(!(amt>0))return alert("Enter correct amount");
 if(amt>e.due)amt=e.due;
-let mode=prompt("Cash mila ya Online? C = Cash, O = Online","C");
+let mode=prompt("Cash or Online? C = Cash, O = Online","C");
 if(mode===null)return;
 let cash=e.cash,online=e.online;
 if(mode.toUpperCase().startsWith("O"))online+=amt;else cash+=amt;
 let {id:old,...data}=e;
 await deleteDoc(doc(db,"entries",id));
 await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:e.due-amt});
-alert("Save ho gaya. Bacha Due Rs"+(e.due-amt));
+alert("Saved. Remaining Due Rs"+(e.due-amt));
 };
 </script>
 <script>
