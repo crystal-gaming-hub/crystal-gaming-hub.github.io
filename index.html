@@ -160,3 +160,18 @@ document.getElementById('add').addEventListener('click',()=>{
   },800);
 });
 </script>
+<script>
+let g=document.getElementById('game');
+[...g.options].forEach(o=>{if(o.text.includes('PS5'))o.remove();});
+function addGame(name,rate){
+  let o=document.createElement('option');
+  o.value=rate;
+  o.text=name+' - ₹'+rate+'/hr';
+  g.appendChild(o);
+}
+addGame('PS4 (1 Member)',150);
+addGame('PS4 (2 Member)',200);
+addGame('PS5 (1 Member)',200);
+addGame('PS5 (2 Member)',300);
+addGame('PS5 with Steering Wheel',500);
+</script>
