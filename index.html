@@ -50,6 +50,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
 <button id="report" style="background:#6a1b9a">🖨 Daily Report Print / PDF</button>
+<button id="monthly" style="background:#1565c0">🖨 Monthly Report Print / PDF</button>
 <table><thead><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
@@ -168,15 +169,34 @@ window.wa=id=>{
  let msg="*Crystal Gaming*\nDate: "+entryDate(e)+"\nName: "+e.name+"\nGame: "+e.game+"\nTime In: "+timeIn+"\nTime Out: "+timeOut+"\nPrice: ₹"+e.price+"\nCash: ₹"+e.cash+"\nOnline: ₹"+e.online+"\nDue: ₹"+(e.due||0)+"\nThank you!";
  window.open("https://wa.me/"+num+"?text="+encodeURIComponent(msg),"_blank");
 };
-$("report").onclick=()=>{
- let date=prompt("Report date (YYYY-MM-DD)",today());
- if(!date)return;
- let list=allEntries.filter(e=>entryDate(e)===date);
+function reportRows(list){
  let t=0,c=0,o=0,du=0;
  let rows=list.map((e,i)=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;
   let[timeIn,timeOut]=splitTime(e.time);
   return "<tr><td>"+(i+1)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+timeIn+"</td><td>"+timeOut+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
- openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
+ return{rows,t,c,o,du};
+}
+const reportHead="<table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>";
+$("report").onclick=()=>{
+ let date=prompt("Report date (YYYY-MM-DD)",today());
+ if(!date)return;
+ let r=reportRows(allEntries.filter(e=>entryDate(e)===date));
+ openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p>"+reportHead+r.rows+"</table><h3>Total: ₹"+r.t+" | Cash: ₹"+r.c+" | Online: ₹"+r.o+" | Due: ₹"+r.du+"</h3>");
+};
+$("monthly").onclick=()=>{
+ let month=prompt("Report month (YYYY-MM)",today().slice(0,7));
+ if(!month)return;
+ let list=allEntries.filter(e=>entryDate(e).startsWith(month));
+ if(!list.length)return alert("No entries in this month");
+ let dates=[...new Set(list.map(entryDate))].sort();
+ let gt=0,gc=0,go=0,gdu=0,body="<p><b>Month:</b> "+month+"</p>";
+ dates.forEach(date=>{
+  let r=reportRows(list.filter(e=>entryDate(e)===date));
+  gt+=r.t;gc+=r.c;go+=r.o;gdu+=r.du;
+  body+="<h3>Date: "+date+"</h3>"+reportHead+r.rows+"</table><p><b>Total: ₹"+r.t+" | Cash: ₹"+r.c+" | Online: ₹"+r.o+" | Due: ₹"+r.du+"</b></p>";
+ });
+ body+="<h3>Monthly Total: ₹"+gt+" | Cash: ₹"+gc+" | Online: ₹"+go+" | Due: ₹"+gdu+"</h3>";
+ openPrint("Crystal Monthly Report",body);
 };
 window.payDue=async id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
