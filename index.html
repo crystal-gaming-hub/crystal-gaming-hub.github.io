@@ -17,6 +17,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 </style></head><body>
 <h1>Crystal Gaming Hub</h1>
  <button id="logoutBtn" onclick="doLogout()" style="display:none;width:auto;position:fixed;top:10px;right:10px;z-index:9999">Logout</button>
+ <button id="passBtn" onclick="changePass()" style="display:none;width:auto;position:fixed;top:10px;left:10px;z-index:9999;background:#fb8c00">Change Password</button>
 <input id="cust" placeholder="Customer Name">
 <input id="mobile" type="tel" placeholder="Mobile Number (Optional)">
 <select id="game">
@@ -56,7 +57,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,EmailAuthProvider,reauthenticateWithCredential}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyDZDi-pR0VxsSs-8QGm7LTY1ixNrRoFXPg",authDomain:"crystal-gaming-hub.firebaseapp.com",projectId:"crystal-gaming-hub",storageBucket:"crystal-gaming-hub.firebasestorage.app",messagingSenderId:"78805603651",appId:"1:78805603651:web:c6c6107fac48016d724bf6"};
 const app=initializeApp(firebaseConfig);
 const db=getFirestore(app),auth=getAuth(app);
@@ -258,6 +259,19 @@ $("lbtn").onclick=async()=>{
  }catch(e){$("lerr").textContent="Wrong email or password.";}
 };
 window.doLogout=()=>{if(confirm("Logout?"))signOut(auth)};
- setInterval(()=>{let b=document.getElementById("logoutBtn");if(b)b.style.display=auth.currentUser?"block":"none"},200);
+window.changePass=async()=>{
+ if(!auth.currentUser)return;
+ let old=prompt("Enter current password");if(!old)return;
+ let np=prompt("Enter new password (minimum 6 characters)");if(!np)return;
+ if(np.length<6)return alert("Password must be at least 6 characters");
+ let cp=prompt("Enter new password again");if(cp!==np)return alert("New passwords do not match");
+ try{
+  let cred=EmailAuthProvider.credential(auth.currentUser.email,old);
+  await reauthenticateWithCredential(auth.currentUser,cred);
+  await updatePassword(auth.currentUser,np);
+  alert("Password changed successfully. Use the new password next time.");
+ }catch(e){alert("Password not changed. Check current password and try again.")}
+};
+ setInterval(()=>{let b=document.getElementById("logoutBtn"),p=document.getElementById("passBtn");if(b)b.style.display=auth.currentUser?"block":"none";if(p)p.style.display=auth.currentUser?"block":"none"},200);
 </script>
 </body></html>
