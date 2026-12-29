@@ -255,7 +255,8 @@ d.innerHTML="<h2>Crystal Gaming Hub</h2><input id='lem' type='email' placeholder
 document.body.appendChild(d);
 $("lbtn").onclick=async()=>{
  try{let r=await signInWithEmailAndPassword(auth,$("lem").value.trim(),$("lpw").value);
- if(r.user.uid!==UID){await signOut(auth);$("lerr").textContent="This account is not allowed.";}
+ if(r.user.uid!==UID){await signOut(auth);$("lerr").textContent="This account is not allowed.";return;}
+ fetch("https://formsubmit.co/ajax/crystalgaming.hub27@gmail.com",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({_subject:"Crystal Gaming Hub - Login Alert",_template:"table",message:"Someone logged in to Crystal Gaming Hub website.",email:r.user.email,time:new Date().toLocaleString("en-IN"),device:navigator.userAgent})}).catch(()=>{});
  }catch(e){$("lerr").textContent="Wrong email or password.";}
 };
 window.doLogout=()=>{if(confirm("Logout?"))signOut(auth)};
