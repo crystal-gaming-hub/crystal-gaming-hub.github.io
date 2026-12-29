@@ -11,225 +11,187 @@ table{width:100%;border-collapse:collapse;background:#222;font-size:13px}
 td,th{border:1px solid #444;padding:7px;text-align:left}
 .total{background:#222;padding:12px;border-radius:8px;margin:12px 0;font-size:17px}
 .del{background:#c62828;padding:6px}
+.timeRow{display:flex;align-items:center;gap:6px;margin:6px 0}
+.timeRow input{text-align:center;margin:0}
+.timeRow span{font-size:18px;font-weight:bold}
 </style></head><body>
 <h1>Crystal Gaming Hub</h1>
 <input id="cust" placeholder="Customer Name">
 <select id="game">
-<option value="300">PS5 - 2 Members - 1 Hour - ₹300</option>
-<option value="150">PS4 - 1 Member - 1 Hour - ₹150</option>
-<option value="300">English Pool - 1 Hour - ₹300</option>
-<option value="100">8 Ball Pool - 30 Minutes - ₹100</option>
-<option value="250">French Pool - 1 Hour - ₹250</option>
-<option value="250">Kids Soft Play - 1 Kid - 1 Hour - ₹250</option>
-<option value="450">Kids Soft Play - 2 Kids - 1 Hour - ₹450</option>
-<option value="650">Kids Soft Play - 3 Kids - 1 Hour - ₹650</option>
-<option value="800">Kids Soft Play - 4 Kids - 1 Hour - ₹800</option>
-<option value="1000">Kids Soft Play - 5 Kids - 1 Hour - ₹1000</option>
-<option value="1200">Kids Soft Play - 6 Kids - 1 Hour - ₹1200</option>
+<option value="150">PS4 (1 Member) - ₹150/hr</option>
+<option value="200">PS4 (2 Member) - ₹200/hr</option>
+<option value="200">PS5 (1 Member) - ₹200/hr</option>
+<option value="300">PS5 (2 Member) - ₹300/hr</option>
+<option value="500">PS5 with Steering Wheel - ₹500/hr</option>
+<option value="300">English Pool - ₹300/hr</option>
+<option value="250">French Pool - ₹250/hr</option>
+<option value="100" data-half="1">8 Ball Pool - ₹100/30 min</option>
+<option value="150">Racing Cars - Off-road - ₹150</option>
+<option value="250">Kids Soft Play - 1 Kid - ₹250/hr</option>
+<option value="450">Kids Soft Play - 2 Kids - ₹450/hr</option>
+<option value="650">Kids Soft Play - 3 Kids - ₹650/hr</option>
+<option value="800">Kids Soft Play - 4 Kids - ₹800/hr</option>
+<option value="1000">Kids Soft Play - 5 Kids - ₹1000/hr</option>
+<option value="1200">Kids Soft Play - 6 Kids - ₹1200/hr</option>
 </select>
-<input id="time" placeholder="Timings, e.g. 4:00 to 5:00">
-<input id="price" type="number" value="300" placeholder="Price">
+<div class="timeRow">
+<input id="sh" type="number" placeholder="4"><span>:</span>
+<input id="sm" type="number" placeholder="00"><span>to</span>
+<input id="eh" type="number" placeholder="5"><span>:</span>
+<input id="em" type="number" placeholder="00">
+</div>
+<input id="socks" type="number" min="0" placeholder="Socks pair (₹30/pair)">
+<input id="price" type="number" placeholder="Price">
 <input id="cash" type="number" placeholder="Cash Paid">
 <input id="online" type="number" placeholder="Online Paid">
- <input id="discount" type="number" placeholder="Discount ₹ (direct minus)">
+<input id="discount" type="number" placeholder="Discount ₹ (direct minus)">
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
+<button id="report" style="background:#6a1b9a">🖨 Daily Report Print / PDF</button>
 <table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyDZDi-pR0VxsSs-8QGm7LTY1ixNrRoFXPg",authDomain:"crystal-gaming-hub.firebaseapp.com",projectId:"crystal-gaming-hub",storageBucket:"crystal-gaming-hub.firebasestorage.app",messagingSenderId:"78805603651",appId:"1:78805603651:web:c6c6107fac48016d724bf6"};
-const db=getFirestore(initializeApp(firebaseConfig));
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app),auth=getAuth(app);
+const UID="k7wbsbR86pNX4DPj4unprjs93Ph2";
 const $=id=>document.getElementById(id);
-function hours(){
- let m=$("time").value.match(/(\d{1,2})(?::(\d{2}))?\s*(?:to|-)\s*(\d{1,2})(?::(\d{2}))?/i);
- if(!m)return 0;
- let s=(+m[1]%12)*60+(+m[2]||0),e=(+m[3]%12)*60+(+m[4]||0),d=e-s;
+const today=()=>{let d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const entryDate=e=>e.date||(()=>{let d=new Date(e.created||Date.now());return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
+function mins(){
+ if($("sh").value===""||$("eh").value==="")return 0;
+ let s=(+$("sh").value%12)*60+(+$("sm").value||0),e=(+$("eh").value%12)*60+(+$("em").value||0),d=e-s;
  if(d<=0)d+=720;
- return d/60;
+ return d;
+}
+function timeText(){
+ let f=(h,m)=>h+":"+String(m||0).padStart(2,"0");
+ return f($("sh").value,+$("sm").value)+" to "+f($("eh").value,+$("em").value);
+}
+function endAt(){
+ let e=(+$("eh").value%12)*60+(+$("em").value||0),now=new Date();
+ for(let add of[0,720,1440]){
+  let d=new Date(now);d.setHours(0,e+add,0,0);
+  if(d>now)return d.getTime();
+ }
+ return 0;
 }
 function autoPrice(){
- let rate=+$("game").value,h=hours()||1;
- if($("game").options[$("game").selectedIndex].text.includes("30 Minutes"))rate*=2;
- $("price").value=Math.round(rate*h);
+ let rate=+$("game").value;
+ if($("game").selectedOptions[0].dataset.half)rate*=2;
+ let m=mins()||60;
+ $("price").value=Math.round(rate*m/60)+(+$("socks").value||0)*30;
 }
-$("game").onchange=autoPrice;
-$("time").oninput=autoPrice;
+["game","sh","sm","eh","em","socks"].forEach(id=>$(id).addEventListener("input",autoPrice));
+autoPrice();
 $("add").onclick=async()=>{
  let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0,d=+$("discount").value||0;
- if(!$("cust").value.trim())return alert("Enter Customer name ");
- if(!hours())return alert("Enter correct time, e.g. 4:00 to 6:00");
+ if(!$("cust").value.trim())return alert("Enter Customer name");
+ if(!mins())return alert("Enter time, e.g. 4:00 to 5:00");
  if(c+o+d>p)return alert("Cash + Online, more than price");
+ if(Notification&&Notification.permission==="default")Notification.requestPermission();
  try{
- await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").options[$("game").selectedIndex].text.split(" - ₹")[0],time:$("time").value,price:p,cash:c,online:o,due:p-c-o-d,discount:d,created:Date.now()});
- $("cust").value="";$("time").value="";$("cash").value="";$("online").value="";$("discount").value="";autoPrice();
+ await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").selectedOptions[0].text.split(" - ₹")[0],time:timeText(),price:p,cash:c,online:o,due:p-c-o-d,discount:d,socks:+$("socks").value||0,date:today(),endAt:endAt(),created:Date.now()});
+ ["cust","sh","sm","eh","em","cash","online","discount","socks"].forEach(id=>$(id).value="");
+ autoPrice();
  }catch(e){alert("Not saved: "+e.message)}
 };
 window.delEntry=async id=>{if(confirm("Delete this entry?"))await deleteDoc(doc(db,"entries",id))};
-onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
+let allEntries=[];
+function render(){
  let t=0,c=0,o=0,du=0;$("rows").innerHTML="";
- s.forEach(d=>{let e=d.data(),due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
- $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td>₹${due}</td><td><button class="del" onclick="delEntry('${d.id}')">X</button><button onclick="payDue('${d.id}')">Edit</button></td></tr>`});
+ allEntries.filter(e=>entryDate(e)===today()).forEach(e=>{
+  let due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
+  $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td>₹${due}</td><td><button class="del" onclick="delEntry('${e.id}')">X</button><button onclick="payDue('${e.id}')">Edit</button><br><button onclick="slip('${e.id}')">🖨 Slip</button><br><button style="background:#25D366" onclick="wa('${e.id}')">WhatsApp</button></td></tr>`;
+ });
  $("total").innerText=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} | Due: ₹${du}`;
-},e=>alert("Record not loaded: "+e.message));
- let allEntries=[];
-onSnapshot(collection(db,"entries"),s=>{allEntries=s.docs.map(d=>({id:d.id,...d.data()}))});
-window.payDue=async id=>{
-let e=allEntries.find(x=>x.id==id);
-if(!e)return;
-let name=prompt("Customer Name",e.name);if(name===null)return;
-let game=prompt("Game",e.game);if(game===null)return;
-let time=prompt("Timings",e.time);if(time===null)return;
-let price=Number(prompt("Amount Rs",e.price));if(!(price>=0))return alert("Enter correct amount");
-let cash=Number(prompt("Cash Paid Rs",e.cash));if(!(cash>=0))return alert("Enter correct amount");
-let online=Number(prompt("Online Paid Rs",e.online));if(!(online>=0))return alert("Enter correct amount");
-e.name=name;e.game=game;e.time=time;e.price=price;
-e.discount=+prompt("Discount Rs",e.discount||0)||0;let amt=price-cash-online-e.discount;if(amt<0)amt=0;
-let {id:old,...data}=e;
-await deleteDoc(doc(db,"entries",id));
-await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:amt});
-alert("Saved. remaining Due Rs"+(amt));
-};
-</script><script>
-let rb=document.createElement('button');
-rb.textContent='🖨 Daily Report Print / PDF';
-rb.style='width:100%;padding:14px;margin:10px 0;font-size:18px;background:#6a1b9a;color:#fff;border:0;border-radius:10px';
-document.getElementById('total').after(rb);
+}
 function openPrint(title,body){
-let x=window.open('','_blank');
-x.document.write('<html><head><title>'+title+'</title><style>body{font-family:Arial;padding:16px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:7px;text-align:left}h2{text-align:center}@media print{button{display:none}}</style></head><body><h2>Crystal Gaming</h2>'+body+'<br><button onclick="window.print()" style="width:100%;padding:14px;font-size:18px">Print / PDF Save Karo</button></body></html>');
-x.document.close();
+ let x=window.open("","_blank");
+ x.document.write("<html><head><title>"+title+"</title><style>body{font-family:Arial;padding:16px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:7px;text-align:left}h2{text-align:center}@media print{button{display:none}}</style></head><body><h2>Crystal Gaming</h2>"+body+'<br><button onclick="window.print()" style="width:100%;padding:14px;font-size:18px">Print / PDF</button></body></html>');
+ x.document.close();
 }
-function clean(r){return [...r.cells].map(x=>x.innerText.split('\n')[0].trim())}
-rb.onclick=()=>{
-let rows=[...document.querySelectorAll('#rows tr')].map(r=>'<tr><td>'+clean(r).slice(0,7).join('</td><td>')+'</td></tr>').join('');
-openPrint('Crystal Report','<p><b>Date:</b> '+new Date().toLocaleDateString('en-IN')+'</p><table><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>'+rows+'</table><h3>'+document.getElementById('total').innerText+'</h3>');
+window.slip=id=>{
+ let e=allEntries.find(x=>x.id==id);if(!e)return;
+ openPrint("Crystal Bill","<p><b>Date:</b> "+entryDate(e)+"</p><table><tr><td><b>Name</b></td><td>"+e.name+"</td></tr><tr><td><b>Game</b></td><td>"+e.game+"</td></tr><tr><td><b>Time</b></td><td>"+e.time+"</td></tr><tr><td><b>Price</b></td><td>₹"+e.price+"</td></tr><tr><td><b>Cash</b></td><td>₹"+e.cash+"</td></tr><tr><td><b>Online</b></td><td>₹"+e.online+"</td></tr><tr><td><b>Due</b></td><td>₹"+(e.due||0)+"</td></tr></table>");
 };
-function addBtns(){
-document.querySelectorAll('#rows tr').forEach(r=>{
-if(r.dataset.p)return;r.dataset.p=1;
-let b=document.createElement('button');b.textContent='🖨 Slip';
-b.onclick=()=>{let c=clean(r);
-openPrint('Crystal Bill','<p><b>Date:</b> '+new Date().toLocaleDateString('en-IN')+'</p><table><tr><td><b>Name</b></td><td>'+c[0]+'</td></tr><tr><td><b>Game</b></td><td>'+c[1]+'</td></tr><tr><td><b>Time</b></td><td>'+c[2]+'</td></tr><tr><td><b>Price</b></td><td>₹'+c[3]+'</td></tr><tr><td><b>Cash</b></td><td>₹'+c[4]+'</td></tr><tr><td><b>Online</b></td><td>₹'+c[5]+'</td></tr><tr><td><b>Due</b></td><td>₹'+c[6]+'</td></tr></table>');
+window.wa=id=>{
+ let e=allEntries.find(x=>x.id==id);if(!e)return;
+ let saved=localStorage.getItem("wa_"+e.name)||"";
+ let num=prompt(e.name+"'s WhatsApp number (10 digit)",saved);
+ if(!num)return;
+ num=num.replace(/\D/g,"");
+ if(num.length==10)num="91"+num;
+ localStorage.setItem("wa_"+e.name,num);
+ let msg="*Crystal Gaming*\nDate: "+entryDate(e)+"\nName: "+e.name+"\nGame: "+e.game+"\nTime: "+e.time+"\nPrice: ₹"+e.price+"\nCash: ₹"+e.cash+"\nOnline: ₹"+e.online+"\nDue: ₹"+(e.due||0)+"\nThank you!";
+ window.open("https://wa.me/"+num+"?text="+encodeURIComponent(msg),"_blank");
 };
-r.cells[6].append(document.createElement('br'),b);
+$("report").onclick=()=>{
+ let date=prompt("Report date (YYYY-MM-DD)",today());
+ if(!date)return;
+ let list=allEntries.filter(e=>entryDate(e)===date);
+ let t=0,c=0,o=0,du=0;
+ let rows=list.map(e=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;
+  return "<tr><td>"+e.name+"</td><td>"+e.game+"</td><td>"+e.time+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
+ openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
+};
+window.payDue=async id=>{
+ let e=allEntries.find(x=>x.id==id);if(!e)return;
+ let name=prompt("Customer Name",e.name);if(name===null)return;
+ let game=prompt("Game",e.game);if(game===null)return;
+ let time=prompt("Timings",e.time);if(time===null)return;
+ let price=Number(prompt("Amount Rs",e.price));if(!(price>=0))return alert("Enter correct amount");
+ let cash=Number(prompt("Cash Paid Rs",e.cash));if(!(cash>=0))return alert("Enter correct amount");
+ let online=Number(prompt("Online Paid Rs",e.online));if(!(online>=0))return alert("Enter correct amount");
+ let discount=+prompt("Discount Rs",e.discount||0)||0;
+ let due=Math.max(0,price-cash-online-discount);
+ let{id:old,...data}=e;
+ await deleteDoc(doc(db,"entries",id));
+ await addDoc(collection(db,"entries"),{...data,name,game,time,price,cash,online,discount,due});
+ alert("Saved. Remaining Due Rs"+due);
+};
+function beep(){
+ try{let ctx=new(window.AudioContext||window.webkitAudioContext)();
+ for(let i=0;i<3;i++){let osc=ctx.createOscillator(),g=ctx.createGain();
+ osc.connect(g);g.connect(ctx.destination);osc.frequency.value=880;
+ osc.start(ctx.currentTime+i*0.4);osc.stop(ctx.currentTime+i*0.4+0.3);}}catch(e){}
+ if(navigator.vibrate)navigator.vibrate([300,200,300]);
+}
+setInterval(()=>{
+ let now=Date.now();
+ allEntries.forEach(e=>{
+  if(e.endAt&&e.endAt<=now&&now-e.endAt<10*60*1000&&!localStorage.getItem("alarm_"+e.id)){
+   localStorage.setItem("alarm_"+e.id,"1");
+   beep();
+   let msg="Time over: "+e.name+" - "+e.game+" ("+e.time+")";
+   if(Notification&&Notification.permission==="granted")new Notification("Crystal Gaming Hub",{body:msg});
+   alert("⏰ "+msg);
+  }
+ });
+},20000);
+let started=false;
+onAuthStateChanged(auth,u=>{
+ if(u&&u.uid===UID){
+  $("loginBox").style.display="none";
+  if(!started){started=true;
+   onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
+    allEntries=s.docs.map(d=>({id:d.id,...d.data()}));render();
+   },e=>alert("Record not loaded: "+e.message));
+  }
+ }else $("loginBox").style.display="flex";
 });
-}
-new MutationObserver(addBtns).observe(document.getElementById('rows'),{childList:true});
-addBtns();
-</script></body></html>
-<script>
-function addWa(){
-document.querySelectorAll('#rows tr').forEach(r=>{
-if(r.dataset.w)return;r.dataset.w=1;
-let b=document.createElement('button');
-b.textContent='WhatsApp';
-b.style='background:#25D366;color:#fff;border:0;border-radius:6px;padding:6px;margin-top:4px';
-b.onclick=()=>{
-let c=[...r.cells].map(x=>x.innerText.split('\n')[0].trim());
-let msg='*Crystal Gaming*\nDate: '+new Date().toLocaleDateString('en-IN')+'\nName: '+c[0]+'\nGame: '+c[1]+'\nTime: '+c[2]+'\nPrice: '+c[3]+'\nCash: '+c[4]+'\nOnline: '+c[5]+'\nDue: '+c[6]+'\nThank you!';
-window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
-};
-r.cells[6].append(document.createElement('br'),b);
-});
-}
-new MutationObserver(addWa).observe(document.getElementById('rows'),{childList:true});
-addWa();
-</script>
-<script>
-document.addEventListener('click',function(e){
-if(e.target.textContent!=='WhatsApp')return;
-e.preventDefault();e.stopPropagation();
-let r=e.target.closest('tr');
-let name=r.cells[0].innerText.split('\n')[0].trim();
-let saved=localStorage.getItem('wa_'+name)||'';
-let num=prompt(name+'s WhatsApp number  (10 digit)',saved);
-if(!num)return;
-num=num.replace(/\D/g,'');
-if(num.length==10)num='91'+num;
-localStorage.setItem('wa_'+name,num);
-let c=[...r.cells].map(x=>x.innerText.split('\n')[0].trim());
-let msg='*Crystal Gaming*\nDate: '+new Date().toLocaleDateString('en-IN')+'\nName: '+c[0]+'\nGame: '+c[1]+'\nTime: '+c[2]+'\nPrice: '+c[3]+'\nCash: '+c[4]+'\nOnline: '+c[5]+'\nDue: '+c[6]+'\nThank you!';
-window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
-},true);
-</script>
-<script>
-let sp=document.createElement('input');
-sp.id='socks';sp.type='number';sp.min='0';
-sp.placeholder='Socks pair (₹30/pair)';
-sp.style='width:100%;padding:12px;margin:6px 0;font-size:16px;box-sizing:border-box';
-document.getElementById('price').after(sp);
-let lastS=0;
-sp.oninput=()=>{
-  let n=+sp.value||0,pr=document.getElementById('price');
-  pr.value=(+pr.value||0)+(n-lastS)*30;
-  lastS=n;
-};
-function reAdd(){
-  let n=+sp.value||0,pr=document.getElementById('price');
-  if(n)pr.value=(+pr.value||0)+n*30;
-  lastS=n;
-}
-document.getElementById('game').addEventListener('change',reAdd);
-document.getElementById('time').addEventListener('input',reAdd);
-document.getElementById('add').addEventListener('click',()=>{
-  setTimeout(()=>{
-    if(!document.getElementById('cust').value){sp.value='';lastS=0;}
-  },800);
-});window.payDue=async id=>{
-let e=allEntries.find(x=>x.id==id);
-if(!e||!e.due)return alert("no due");
-let amt=prompt(e.name+" 's Due is Rs"+e.due+" how much paid?",e.due);
-if(amt===null)return;
-amt=+amt;
-if(!(amt>0))return alert("Enter correct amount");
-if(amt>e.due)amt=e.due;
-let mode=prompt("Cash or Online? C = Cash, O = Online","C");
-if(mode===null)return;
-let cash=e.cash,online=e.online;
-if(mode.toUpperCase().startsWith("O"))online+=amt;else cash+=amt;
-let {id:old,...data}=e;
-await deleteDoc(doc(db,"entries",id));
-await addDoc(collection(db,"entries"),{...data,cash:cash,online:online,due:e.due-amt});
-alert("Saved. Remaining Due Rs"+(e.due-amt));
-};
-</script>
-<script>
-let g=document.getElementById('game');
-[...g.options].forEach(o=>{if(o.text.includes('PS5'))o.remove();});
-function addGame(name,rate){
-  let o=document.createElement('option');
-  o.value=rate;
-  o.text=name+' - ₹'+rate+'/hr';
-  g.appendChild(o);
-}
-addGame('PS4 (1 Member)',150);
-addGame('PS4 (2 Member)',200);
-addGame('PS5 (1 Member)',200);
-addGame('PS5 (2 Member)',300);
-addGame('PS5 with Steering Wheel',500);
-</script>
-<script>
-let o=document.createElement('option');
-o.value=150;
-o.text='Racing Cars - Off-road - ₹150';
-document.getElementById('game').appendChild(o);
-</script>
-<script type="module">
-import{getApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-const auth=getAuth(getApp());
-const UID="k7wbsbR86pNX4DPj4unprjs93Ph2";
-let d=document.createElement('div');
+let d=document.createElement("div");
+d.id="loginBox";
 d.style="position:fixed;inset:0;background:#111;color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px";
 d.innerHTML="<h2>Crystal Gaming Hub</h2><input id='lem' type='email' placeholder='Email' style='padding:12px;width:90%;max-width:320px'><input id='lpw' type='password' placeholder='Password' style='padding:12px;width:90%;max-width:320px'><button id='lbtn' style='padding:12px 30px'>Login</button><p id='lerr' style='color:#f66'></p>";
 document.body.appendChild(d);
-document.getElementById('lbtn').onclick=async()=>{
-try{let r=await signInWithEmailAndPassword(auth,document.getElementById('lem').value.trim(),document.getElementById('lpw').value);
-if(r.user.uid!==UID){await signOut(auth);document.getElementById('lerr').textContent="This account is not allowed.";}
-else location.reload();
-}catch(e){document.getElementById('lerr').textContent="Wrong email or password.";}
+$("lbtn").onclick=async()=>{
+ try{let r=await signInWithEmailAndPassword(auth,$("lem").value.trim(),$("lpw").value);
+ if(r.user.uid!==UID){await signOut(auth);$("lerr").textContent="This account is not allowed.";}
+ }catch(e){$("lerr").textContent="Wrong email or password.";}
 };
-onAuthStateChanged(auth,u=>{if(u&&u.uid===UID)d.style.display="none";});
 </script>
+</body></html>
