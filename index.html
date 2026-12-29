@@ -14,10 +14,26 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 .timeRow{display:flex;align-items:center;gap:6px;margin:6px 0}
 .timeRow input{text-align:center;margin:0}
 .timeRow span{font-size:18px;font-weight:bold}
+#menuBox{display:none;position:fixed;top:55px;right:10px;z-index:9998;background:#222;border:1px solid #444;border-radius:10px;padding:8px;width:230px;max-height:85vh;overflow:auto}
+#menuBox button{margin:4px 0;text-align:left}
+#ownerBox{background:#333;border-radius:8px;padding:10px;margin-bottom:8px;text-align:center}
+#ownerName{font-size:18px;font-weight:bold;color:#4dd0e1;word-break:break-word}
 </style></head><body>
 <h1>Crystal Gaming Hub</h1>
- <button id="logoutBtn" onclick="doLogout()" style="display:none;width:auto;position:fixed;top:10px;right:10px;z-index:9999">Logout</button>
- <button id="passBtn" onclick="changePass()" style="display:none;width:auto;position:fixed;top:10px;left:10px;z-index:9999;background:#fb8c00">Change Password</button>
+ <button id="menuBtn" onclick="toggleMenu()" style="display:none;width:auto;position:fixed;top:10px;right:10px;z-index:9999">☰ Menu</button>
+ <div id="menuBox">
+ <div id="ownerBox"><div style="font-size:12px;color:#aaa">Owner</div><div id="ownerName">-</div></div>
+ <button onclick="editOwner()" style="background:#00838f">✏️ Edit Username</button>
+ <button onclick="dueList()" style="background:#c62828">Due List</button>
+ <button onclick="searchEntry()" style="background:#00838f">Search</button>
+ <button onclick="exportExcel()" style="background:#2e7d32">Export Excel</button>
+ <button id="report" style="background:#6a1b9a">🖨 Daily Report</button>
+ <button id="monthly" style="background:#1565c0">🖨 Monthly Report</button>
+ <button onclick="gameWise()" style="background:#ad1457">Game-wise Total</button>
+ <button onclick="rateChart()" style="background:#ef6c00">Rate Chart</button>
+ <button onclick="changePass()" style="background:#fb8c00">Change Password</button>
+ <button onclick="doLogout()" style="background:#455a64">Logout</button>
+ </div>
 <input id="cust" placeholder="Customer Name">
 <input id="mobile" type="tel" placeholder="Mobile Number (Optional)">
 <select id="game">
@@ -50,13 +66,11 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <input id="discount" type="number" placeholder="Discount ₹ (direct minus)">
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
-<button id="report" style="background:#6a1b9a">🖨 Daily Report Print / PDF</button>
-<button id="monthly" style="background:#1565c0">🖨 Monthly Report Print / PDF</button>
 <table><thead><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,collection,addDoc,onSnapshot,deleteDoc,doc,query,orderBy,setDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,EmailAuthProvider,reauthenticateWithCredential}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyDZDi-pR0VxsSs-8QGm7LTY1ixNrRoFXPg",authDomain:"crystal-gaming-hub.firebaseapp.com",projectId:"crystal-gaming-hub",storageBucket:"crystal-gaming-hub.firebasestorage.app",messagingSenderId:"78805603651",appId:"1:78805603651:web:c6c6107fac48016d724bf6"};
 const app=initializeApp(firebaseConfig);
@@ -69,6 +83,20 @@ const today=()=>fmtDate(new Date());
 const entryDate=e=>e.date||fmtDate(new Date(e.created||Date.now()));
 const splitTime=t=>{let p=String(t||"").split(/\s*to\s*/i);return[p[0]||"-",p[1]||"-"]};
 const RATES={"PS4 (1 Member)":150,"PS4 (2 Member)":200,"PS5 (1 Member)":200,"PS5 (2 Member)":300,"PS5 with Steering Wheel":500,"English Pool":300,"French Pool":250,"8 Ball Pool":100,"Racing Cars - Off-road":150,"Kids Soft Play - 1 Kid":250,"Kids Soft Play - 2 Kids":450,"Kids Soft Play - 3 Kids":650,"Kids Soft Play - 4 Kids":800,"Kids Soft Play - 5 Kids":1000,"Kids Soft Play - 6 Kids":1200};
+let ownerName=localStorage.getItem("ownerName")||"";
+function showOwner(){$("ownerName").textContent=ownerName||"Set your name"}
+showOwner();
+window.editOwner=async()=>{
+ let name=prompt("Owner Username",ownerName);
+ if(name===null)return;
+ name=name.trim();
+ if(!name)return alert("Enter username");
+ ownerName=name;
+ localStorage.setItem("ownerName",name);
+ showOwner();
+ try{await setDoc(doc(db,"settings","owner"),{name})}catch(e){}
+ alert("Username saved: "+name);
+};
 function calc(rate,half,minutes,socks,discount){
  if(!minutes)return 0;
  let r=half?rate*2:rate;
@@ -179,12 +207,14 @@ function reportRows(list){
 }
 const reportHead="<table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>";
 $("report").onclick=()=>{
+ hideMenu();
  let date=prompt("Report date (YYYY-MM-DD)",today());
  if(!date)return;
  let r=reportRows(allEntries.filter(e=>entryDate(e)===date));
  openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p>"+reportHead+r.rows+"</table><h3>Total: ₹"+r.t+" | Cash: ₹"+r.c+" | Online: ₹"+r.o+" | Due: ₹"+r.du+"</h3>");
 };
 $("monthly").onclick=()=>{
+ hideMenu();
  let month=prompt("Report month (YYYY-MM)",today().slice(0,7));
  if(!month)return;
  let list=allEntries.filter(e=>entryDate(e).startsWith(month));
@@ -198,6 +228,69 @@ $("monthly").onclick=()=>{
  });
  body+="<h3>Monthly Total: ₹"+gt+" | Cash: ₹"+gc+" | Online: ₹"+go+" | Due: ₹"+gdu+"</h3>";
  openPrint("Crystal Monthly Report",body);
+};
+window.toggleMenu=()=>{let m=$("menuBox");m.style.display=m.style.display==="block"?"none":"block"};
+function hideMenu(){$("menuBox").style.display="none"}
+window.rateChart=()=>{
+ hideMenu();
+ let rows=Object.keys(RATES).map((k,i)=>{
+  let unit=k.includes("8 Ball")?"/30 min":k.includes("Racing")?"":"/hr";
+  return "<tr><td>"+(i+1)+"</td><td>"+k+"</td><td><b>₹"+RATES[k]+unit+"</b></td></tr>"}).join("");
+ rows+="<tr><td>"+(Object.keys(RATES).length+1)+"</td><td>Socks</td><td><b>₹30/pair</b></td></tr>";
+ openPrint("Crystal Rate Chart","<h3 style='text-align:center'>Rate Chart</h3><table><tr><th>S.No</th><th>Game</th><th>Rate</th></tr>"+rows+"</table>");
+};
+window.dueList=()=>{
+ hideMenu();
+ let list=allEntries.filter(e=>(e.due||0)>0);
+ if(!list.length)return alert("No due pending. All clear!");
+ let du=0;
+ let rows=list.map((e,i)=>{du+=e.due;let[timeIn,timeOut]=splitTime(e.time);
+  return "<tr><td>"+(i+1)+"</td><td>"+entryDate(e)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+timeIn+"</td><td>"+timeOut+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td><b>₹"+e.due+"</b></td></tr>"}).join("");
+ openPrint("Crystal Due List","<h3>Due List</h3><table><tr><th>S.No</th><th>Date</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total Due: ₹"+du+"</h3>");
+};
+window.searchEntry=()=>{
+ hideMenu();
+ let q=prompt("Search by name or mobile number");
+ if(!q)return;
+ q=q.trim().toLowerCase();
+ let list=allEntries.filter(e=>e.name.toLowerCase().includes(q)||(e.mobile||"").includes(q));
+ if(!list.length)return alert("No entry found");
+ let t=0,c=0,o=0,du=0;
+ let rows=list.map((e,i)=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;let[timeIn,timeOut]=splitTime(e.time);
+  return "<tr><td>"+(i+1)+"</td><td>"+entryDate(e)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+timeIn+"</td><td>"+timeOut+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
+ openPrint("Crystal Search","<h3>Search: "+q+"</h3><table><tr><th>S.No</th><th>Date</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
+};
+window.exportExcel=()=>{
+ hideMenu();
+ let month=prompt("Export month (YYYY-MM). Leave blank for all records",today().slice(0,7));
+ if(month===null)return;
+ let list=month?allEntries.filter(e=>entryDate(e).startsWith(month)):allEntries;
+ if(!list.length)return alert("No entries to export");
+ let esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ let csv="Date,Name,Mobile Number,Game,Time In,Time Out,Price,Cash,Online,Due,Discount,Socks\n";
+ [...list].reverse().forEach(e=>{let[timeIn,timeOut]=splitTime(e.time);
+  csv+=[entryDate(e),e.name,e.mobile||"",e.game,timeIn,timeOut,e.price,e.cash,e.online,e.due||0,e.discount||0,e.socks||0].map(esc).join(",")+"\n";});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));
+ a.download="Crystal-Gaming-"+(month||"All")+".csv";
+ a.click();
+};
+window.gameWise=()=>{
+ hideMenu();
+ let p=prompt("Enter date (YYYY-MM-DD) or month (YYYY-MM)",today());
+ if(!p)return;
+ let list=allEntries.filter(e=>p.length===7?entryDate(e).startsWith(p):entryDate(e)===p);
+ if(!list.length)return alert("No entries found");
+ let g={};
+ list.forEach(e=>{
+  if(!g[e.game])g[e.game]={n:0,t:0,c:0,o:0,du:0};
+  g[e.game].n++;g[e.game].t+=e.price;g[e.game].c+=e.cash;g[e.game].o+=e.online;g[e.game].du+=e.due||0;
+ });
+ let gt=0,gc=0,go=0,gdu=0;
+ let rows=Object.keys(g).sort((a,b)=>g[b].t-g[a].t).map((k,i)=>{
+  gt+=g[k].t;gc+=g[k].c;go+=g[k].o;gdu+=g[k].du;
+  return "<tr><td>"+(i+1)+"</td><td>"+k+"</td><td>"+g[k].n+"</td><td>₹"+g[k].t+"</td><td>₹"+g[k].c+"</td><td>₹"+g[k].o+"</td><td>₹"+g[k].du+"</td></tr>"}).join("");
+ openPrint("Crystal Game-wise","<h3>Game-wise Total: "+p+"</h3><table><tr><th>S.No</th><th>Game</th><th>Entries</th><th>Total</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+gt+" | Cash: ₹"+gc+" | Online: ₹"+go+" | Due: ₹"+gdu+"</h3>");
 };
 window.payDue=async id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
@@ -245,8 +338,11 @@ if(u){
    onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
     allEntries=s.docs.map(d=>({id:d.id,...d.data()}));render();
    },e=>auth.currentUser&&alert("Record not loaded: "+e.message));
+   onSnapshot(doc(db,"settings","owner"),s=>{
+    if(s.exists()&&s.data().name){ownerName=s.data().name;localStorage.setItem("ownerName",ownerName);showOwner();}
+   },()=>{});
   }
- } else { $("loginBox").style.display="flex"; }
+ } else { $("loginBox").style.display="flex";hideMenu(); }
 });
 let d=document.createElement("div");
 d.id="loginBox";
@@ -259,8 +355,9 @@ $("lbtn").onclick=async()=>{
  fetch("https://formsubmit.co/ajax/crystalgaming.hub27@gmail.com",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({_subject:"Crystal Gaming Hub - Login Alert",_template:"table",message:"Someone logged in to Crystal Gaming Hub website.",email:r.user.email,time:new Date().toLocaleString("en-IN"),device:navigator.userAgent})}).catch(()=>{});
  }catch(e){$("lerr").textContent="Wrong email or password.";}
 };
-window.doLogout=()=>{if(confirm("Logout?"))signOut(auth)};
+window.doLogout=()=>{hideMenu();if(confirm("Logout?"))signOut(auth)};
 window.changePass=async()=>{
+ hideMenu();
  if(!auth.currentUser)return;
  let old=prompt("Enter current password");if(!old)return;
  let np=prompt("Enter new password (minimum 6 characters)");if(!np)return;
@@ -273,6 +370,6 @@ window.changePass=async()=>{
   alert("Password changed successfully. Use the new password next time.");
  }catch(e){alert("Password not changed. Check current password and try again.")}
 };
- setInterval(()=>{let b=document.getElementById("logoutBtn"),p=document.getElementById("passBtn");if(b)b.style.display=auth.currentUser?"block":"none";if(p)p.style.display=auth.currentUser?"block":"none"},200);
+ setInterval(()=>{let b=document.getElementById("menuBtn");if(b)b.style.display=auth.currentUser?"block":"none"},200);
 </script>
 </body></html>
