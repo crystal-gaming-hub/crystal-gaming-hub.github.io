@@ -234,5 +234,6 @@ $("lbtn").onclick=async()=>{
  lb.style.width="auto";lb.style.margin="0";
 window.doLogout=()=>signOut(auth);setInterval(()=>{let b=document.getElementById("logoutBtn");if(b)b.style.display=document.getElementById("loginBox").style.display=="none"?"block":"none"},500);
  setInterval(()=>document.querySelectorAll("#logoutBtn").forEach((e,i)=>{if(i>0)e.remove()}),300);
+ setInterval(()=>{let b=document.getElementById("logoutBtn");if(b)b.style.display=auth.currentUser?"block":"none"},200);
 </script>
 </body></html>
