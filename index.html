@@ -218,7 +218,7 @@ if(u){if(!document.getElementById("logoutBtn")){let b=document.createElement("bu
     allEntries=s.docs.map(d=>({id:d.id,...d.data()}));render();
    },e=>alert("Record not loaded: "+e.message));
   }
- } else { $("loginBox").style.display="flex"; http://document.getElementById("logoutBtn")?.remove(); }
+ } else { $("loginBox").style.display="flex";document.getElementById("logoutBtn")?.remove(); }
 });
 let d=document.createElement("div");
 d.id="loginBox";
