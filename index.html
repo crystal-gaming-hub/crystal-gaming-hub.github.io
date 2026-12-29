@@ -18,6 +18,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <h1>Crystal Gaming Hub</h1>
  <button id="logoutBtn" onclick="doLogout()" style="display:none;width:auto;position:fixed;top:10px;right:10px;z-index:9999">Logout</button>
 <input id="cust" placeholder="Customer Name">
+<input id="mobile" type="tel" placeholder="Mobile Number (Optional)">
 <select id="game">
 <option value="150">PS4 (1 Member) - ₹150/hr</option>
 <option value="200">PS4 (2 Member) - ₹200/hr</option>
@@ -49,7 +50,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
 <button id="report" style="background:#6a1b9a">🖨 Daily Report Print / PDF</button>
-<table><thead><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
+<table><thead><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -105,8 +106,8 @@ $("add").onclick=async()=>{
  if(mins()&&c+o>p)return alert("Cash + Online, more than price");
  if(Notification&&Notification.permission==="default")Notification.requestPermission();
  try{
- await addDoc(collection(db,"entries"),{name:$("cust").value,game:$("game").selectedOptions[0].text.split(" - ₹")[0],rate:+$("game").value,half:!!$("game").selectedOptions[0].dataset.half,time:timeText(),price:p,total:p+(+$("discount").value||0),discount:+$("discount").value||0,cash:c,online:o,due:Math.max(0,p-c-o),discount:+$("discount").value||0,socks:+$("socks").value||0,date:today(),endAt:endAt(),created:Date.now()});
- ["cust","sh","sm","eh","em","cash","online","discount","socks"].forEach(id=>$(id).value="");
+ await addDoc(collection(db,"entries"),{name:$("cust").value,mobile:$("mobile").value.trim(),game:$("game").selectedOptions[0].text.split(" - ₹")[0],rate:+$("game").value,half:!!$("game").selectedOptions[0].dataset.half,time:timeText(),price:p,total:p+(+$("discount").value||0),discount:+$("discount").value||0,cash:c,online:o,due:Math.max(0,p-c-o),socks:+$("socks").value||0,date:today(),endAt:endAt(),created:Date.now()});
+ ["cust","mobile","sh","sm","eh","em","cash","online","discount","socks"].forEach(id=>$(id).value="");
  autoPrice();
  }catch(e){alert("Not saved: "+e.message)}
 };
@@ -114,9 +115,9 @@ window.delEntry=async id=>{if(confirm("Delete this entry?"))await deleteDoc(doc(
 let allEntries=[];
 function render(){
  let t=0,c=0,o=0,du=0;$("rows").innerHTML="";
- allEntries.filter(e=>entryDate(e)===today()).forEach(e=>{
+ allEntries.filter(e=>entryDate(e)===today()).forEach((e,i)=>{
   let due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
-  $("rows").innerHTML+=`<tr><td>${e.name}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}${e.discount?`<br><small>Total ₹ ${e.total}<br>Disc ₹${e.discount}</small>`:''}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td style="color:${due>0?'#ff5252':'inherit'};font-weight:bold">₹${due}</td><td><button style="background:#fb8c00" onclick="outEntry('${e.id}')">Out</button><button class="del" onclick="delEntry('${e.id}')">X</button><button onclick="payDue('${e.id}')">Edit</button><br><button onclick="slip('${e.id}')">🖨 Slip</button><br><button style="background:#25D366" onclick="wa('${e.id}')">WhatsApp</button></td></tr>`;
+  $("rows").innerHTML+=`<tr><td>${i+1}</td><td>${e.name}</td><td>${e.mobile||"-"}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}${e.discount?`<br><small>Total ₹ ${e.total}<br>Disc ₹${e.discount}</small>`:''}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td style="color:${due>0?'#ff5252':'inherit'};font-weight:bold">₹${due}</td><td><button style="background:#fb8c00" onclick="outEntry('${e.id}')">Out</button><button class="del" onclick="delEntry('${e.id}')">X</button><button onclick="payDue('${e.id}')">Edit</button><br><button onclick="slip('${e.id}')">🖨 Slip</button><br><button style="background:#25D366" onclick="wa('${e.id}')">WhatsApp</button></td></tr>`;
  });
  $("total").innerHTML=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} |<span style="background:red;color:white;padding:2px 8px;border-radius:6px">Due: ₹${du}</span>`;
 }
@@ -150,11 +151,11 @@ function openPrint(title,body){
 }
 window.slip=id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
- openPrint("Crystal Bill","<p><b>Date:</b> "+entryDate(e)+"</p><table><tr><td><b>Name</b></td><td>"+e.name+"</td></tr><tr><td><b>Game</b></td><td>"+e.game+"</td></tr><tr><td><b>Time</b></td><td>"+e.time+"</td></tr><tr><td><b>Price</b></td><td>₹"+e.price+"</td></tr><tr><td><b>Cash</b></td><td>₹"+e.cash+"</td></tr><tr><td><b>Online</b></td><td>₹"+e.online+"</td></tr><tr><td><b>Due</b></td><td>₹"+(e.due||0)+"</td></tr></table>");
+ openPrint("Crystal Bill","<p><b>Date:</b> "+entryDate(e)+"</p><table><tr><td><b>Name</b></td><td>"+e.name+"</td></tr>"+(e.mobile?"<tr><td><b>Mobile Number</b></td><td>"+e.mobile+"</td></tr>":"")+"<tr><td><b>Game</b></td><td>"+e.game+"</td></tr><tr><td><b>Time</b></td><td>"+e.time+"</td></tr><tr><td><b>Price</b></td><td>₹"+e.price+"</td></tr><tr><td><b>Cash</b></td><td>₹"+e.cash+"</td></tr><tr><td><b>Online</b></td><td>₹"+e.online+"</td></tr><tr><td><b>Due</b></td><td>₹"+(e.due||0)+"</td></tr></table>");
 };
 window.wa=id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
- let saved=localStorage.getItem("wa_"+e.name)||"";
+ let saved=e.mobile||localStorage.getItem("wa_"+e.name)||"";
  let num=prompt(e.name+"'s WhatsApp number (10 digit)",saved);
  if(!num)return;
  num=num.replace(/\D/g,"");
@@ -168,13 +169,14 @@ $("report").onclick=()=>{
  if(!date)return;
  let list=allEntries.filter(e=>entryDate(e)===date);
  let t=0,c=0,o=0,du=0;
- let rows=list.map(e=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;
-  return "<tr><td>"+e.name+"</td><td>"+e.game+"</td><td>"+e.time+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
- openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>Name</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
+ let rows=list.map((e,i)=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;
+  return "<tr><td>"+(i+1)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+e.time+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
+ openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
 };
 window.payDue=async id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
  let name=prompt("Customer Name",e.name);if(name===null)return;
+ let mobile=prompt("Mobile Number (Optional)",e.mobile||"");if(mobile===null)return;
  let game=prompt("Game",e.game);if(game===null)return;
  let time=prompt("Timings",e.time);if(time===null)return;
  let discount=+prompt("Discount Rs",e.discount||0)||0;
@@ -187,7 +189,7 @@ window.payDue=async id=>{
  let due=Math.max(0,price-cash-online);
  let{id:old,...data}=e;
  await deleteDoc(doc(db,"entries",id));
- await addDoc(collection(db,"entries"),{...data,name,game,time,price,cash,online,discount,due});
+ await addDoc(collection(db,"entries"),{...data,name,mobile:mobile.trim(),game,time,price,cash,online,discount,due});
  alert("Saved. Remaining Due Rs"+due);
 };
 function beep(){
@@ -211,14 +213,14 @@ setInterval(()=>{
 },20000);
 let started=false;
 onAuthStateChanged(auth,u=>{
-if(u){if(!document.getElementById("logoutBtn")){let b=document.createElement("button");b.id="logoutBtn";b.textContent="Logout";b.onclick=()=>signOut(auth);b.style.cssText="position:fixed;top:10px;right:10px;z-index:9999";document.body.appendChild(b);}
+if(u){
   $("loginBox").style.display="none";
   if(!started){started=true;
    onSnapshot(query(collection(db,"entries"),orderBy("created","desc")),s=>{
     allEntries=s.docs.map(d=>({id:d.id,...d.data()}));render();
    },e=>auth.currentUser&&alert("Record not loaded: "+e.message));
   }
- } else { $("loginBox").style.display="flex";document.getElementById("logoutBtn")?.remove(); }
+ } else { $("loginBox").style.display="flex"; }
 });
 let d=document.createElement("div");
 d.id="loginBox";
@@ -230,10 +232,7 @@ $("lbtn").onclick=async()=>{
  if(r.user.uid!==UID){await signOut(auth);$("lerr").textContent="This account is not allowed.";}
  }catch(e){$("lerr").textContent="Wrong email or password.";}
 };
- let lb=document.createElement("button");lb.textContent="Logout";lb.style="position:fixed;top:10px;right:10px;z-index:10;padding:8px 14px;border-radius:8px;border:0;background:#e53935;color:#fff;font-weight:bold";lb.onclick=async()=>{if(confirm("Logout?"))await signOut(auth)};document.body.appendChild(lb);
- lb.style.width="auto";lb.style.margin="0";
-window.doLogout=()=>signOut(auth);setInterval(()=>{let b=document.getElementById("logoutBtn");if(b)b.style.display=document.getElementById("loginBox").style.display=="none"?"block":"none"},500);
- setInterval(()=>document.querySelectorAll("#logoutBtn").forEach((e,i)=>{if(i>0)e.remove()}),300);
+window.doLogout=()=>{if(confirm("Logout?"))signOut(auth)};
  setInterval(()=>{let b=document.getElementById("logoutBtn");if(b)b.style.display=auth.currentUser?"block":"none"},200);
 </script>
 </body></html>
