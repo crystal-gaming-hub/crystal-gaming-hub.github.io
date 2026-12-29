@@ -216,3 +216,20 @@ o.value=150;
 o.text='Racing Cars - Off-road - ₹150';
 document.getElementById('game').appendChild(o);
 </script>
+<script type="module">
+import{getApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const auth=getAuth(getApp());
+const UID="k7wbsbR86pNX4DPj4unprjs93Ph2";
+let d=document.createElement('div');
+d.style="position:fixed;inset:0;background:#111;color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px";
+d.innerHTML="<h2>Crystal Gaming Hub</h2><input id='lem' type='email' placeholder='Email' style='padding:12px;width:90%;max-width:320px'><input id='lpw' type='password' placeholder='Password' style='padding:12px;width:90%;max-width:320px'><button id='lbtn' style='padding:12px 30px'>Login</button><p id='lerr' style='color:#f66'></p>";
+document.body.appendChild(d);
+document.getElementById('lbtn').onclick=async()=>{
+try{let r=await signInWithEmailAndPassword(auth,document.getElementById('lem').value.trim(),document.getElementById('lpw').value);
+if(r.user.uid!==UID){await signOut(auth);document.getElementById('lerr').textContent="This account is not allowed.";}
+else location.reload();
+}catch(e){document.getElementById('lerr').textContent="Wrong email or password.";}
+};
+onAuthStateChanged(auth,u=>{if(u&&u.uid===UID)d.style.display="none";});
+</script>
