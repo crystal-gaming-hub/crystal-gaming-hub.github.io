@@ -50,7 +50,7 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 <button id="add">Add Entry</button>
 <div class="total" id="total">Total: ₹0 | Cash: ₹0 | Online: ₹0 | Due: ₹0</div>
 <button id="report" style="background:#6a1b9a">🖨 Daily Report Print / PDF</button>
-<table><thead><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
+<table><thead><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -65,6 +65,7 @@ const pad=n=>String(n).padStart(2,"0");
 const fmtDate=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today=()=>fmtDate(new Date());
 const entryDate=e=>e.date||fmtDate(new Date(e.created||Date.now()));
+const splitTime=t=>{let p=String(t||"").split(/\s*to\s*/i);return[p[0]||"-",p[1]||"-"]};
 const RATES={"PS4 (1 Member)":150,"PS4 (2 Member)":200,"PS5 (1 Member)":200,"PS5 (2 Member)":300,"PS5 with Steering Wheel":500,"English Pool":300,"French Pool":250,"8 Ball Pool":100,"Racing Cars - Off-road":150,"Kids Soft Play - 1 Kid":250,"Kids Soft Play - 2 Kids":450,"Kids Soft Play - 3 Kids":650,"Kids Soft Play - 4 Kids":800,"Kids Soft Play - 5 Kids":1000,"Kids Soft Play - 6 Kids":1200};
 function calc(rate,half,minutes,socks,discount){
  if(!minutes)return 0;
@@ -117,7 +118,8 @@ function render(){
  let t=0,c=0,o=0,du=0;$("rows").innerHTML="";
  allEntries.filter(e=>entryDate(e)===today()).forEach((e,i)=>{
   let due=e.due||0;t+=e.price;c+=e.cash;o+=e.online;du+=due;
-  $("rows").innerHTML+=`<tr><td>${i+1}</td><td>${e.name}</td><td>${e.mobile||"-"}</td><td>${e.game}</td><td>${e.time}</td><td>₹${e.price}${e.discount?`<br><small>Total ₹ ${e.total}<br>Disc ₹${e.discount}</small>`:''}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td style="color:${due>0?'#ff5252':'inherit'};font-weight:bold">₹${due}</td><td><button style="background:#fb8c00" onclick="outEntry('${e.id}')">Out</button><button class="del" onclick="delEntry('${e.id}')">X</button><button onclick="payDue('${e.id}')">Edit</button><br><button onclick="slip('${e.id}')">🖨 Slip</button><br><button style="background:#25D366" onclick="wa('${e.id}')">WhatsApp</button></td></tr>`;
+  let[timeIn,timeOut]=splitTime(e.time);
+  $("rows").innerHTML+=`<tr><td>${i+1}</td><td>${e.name}</td><td>${e.mobile||"-"}</td><td>${e.game}</td><td>${timeIn}</td><td>${timeOut}</td><td>₹${e.price}${e.discount?`<br><small>Total ₹ ${e.total}<br>Disc ₹${e.discount}</small>`:''}</td><td>₹${e.cash}</td><td>₹${e.online}</td><td style="color:${due>0?'#ff5252':'inherit'};font-weight:bold">₹${due}</td><td><button style="background:#fb8c00" onclick="outEntry('${e.id}')">Out</button><button class="del" onclick="delEntry('${e.id}')">X</button><button onclick="payDue('${e.id}')">Edit</button><br><button onclick="slip('${e.id}')">🖨 Slip</button><br><button style="background:#25D366" onclick="wa('${e.id}')">WhatsApp</button></td></tr>`;
  });
  $("total").innerHTML=`Total: ₹${t} | Cash: ₹${c} | Online: ₹${o} |<span style="background:red;color:white;padding:2px 8px;border-radius:6px">Due: ₹${du}</span>`;
 }
@@ -151,7 +153,8 @@ function openPrint(title,body){
 }
 window.slip=id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
- openPrint("Crystal Bill","<p><b>Date:</b> "+entryDate(e)+"</p><table><tr><td><b>Name</b></td><td>"+e.name+"</td></tr>"+(e.mobile?"<tr><td><b>Mobile Number</b></td><td>"+e.mobile+"</td></tr>":"")+"<tr><td><b>Game</b></td><td>"+e.game+"</td></tr><tr><td><b>Time</b></td><td>"+e.time+"</td></tr><tr><td><b>Price</b></td><td>₹"+e.price+"</td></tr><tr><td><b>Cash</b></td><td>₹"+e.cash+"</td></tr><tr><td><b>Online</b></td><td>₹"+e.online+"</td></tr><tr><td><b>Due</b></td><td>₹"+(e.due||0)+"</td></tr></table>");
+ let[timeIn,timeOut]=splitTime(e.time);
+ openPrint("Crystal Bill","<p><b>Date:</b> "+entryDate(e)+"</p><table><tr><td><b>Name</b></td><td>"+e.name+"</td></tr>"+(e.mobile?"<tr><td><b>Mobile Number</b></td><td>"+e.mobile+"</td></tr>":"")+"<tr><td><b>Game</b></td><td>"+e.game+"</td></tr><tr><td><b>Time In</b></td><td>"+timeIn+"</td></tr><tr><td><b>Time Out</b></td><td>"+timeOut+"</td></tr><tr><td><b>Price</b></td><td>₹"+e.price+"</td></tr><tr><td><b>Cash</b></td><td>₹"+e.cash+"</td></tr><tr><td><b>Online</b></td><td>₹"+e.online+"</td></tr><tr><td><b>Due</b></td><td>₹"+(e.due||0)+"</td></tr></table>");
 };
 window.wa=id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
@@ -161,7 +164,8 @@ window.wa=id=>{
  num=num.replace(/\D/g,"");
  if(num.length==10)num="91"+num;
  localStorage.setItem("wa_"+e.name,num);
- let msg="*Crystal Gaming*\nDate: "+entryDate(e)+"\nName: "+e.name+"\nGame: "+e.game+"\nTime: "+e.time+"\nPrice: ₹"+e.price+"\nCash: ₹"+e.cash+"\nOnline: ₹"+e.online+"\nDue: ₹"+(e.due||0)+"\nThank you!";
+ let[timeIn,timeOut]=splitTime(e.time);
+ let msg="*Crystal Gaming*\nDate: "+entryDate(e)+"\nName: "+e.name+"\nGame: "+e.game+"\nTime In: "+timeIn+"\nTime Out: "+timeOut+"\nPrice: ₹"+e.price+"\nCash: ₹"+e.cash+"\nOnline: ₹"+e.online+"\nDue: ₹"+(e.due||0)+"\nThank you!";
  window.open("https://wa.me/"+num+"?text="+encodeURIComponent(msg),"_blank");
 };
 $("report").onclick=()=>{
@@ -170,8 +174,9 @@ $("report").onclick=()=>{
  let list=allEntries.filter(e=>entryDate(e)===date);
  let t=0,c=0,o=0,du=0;
  let rows=list.map((e,i)=>{t+=e.price;c+=e.cash;o+=e.online;du+=e.due||0;
-  return "<tr><td>"+(i+1)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+e.time+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
- openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
+  let[timeIn,timeOut]=splitTime(e.time);
+  return "<tr><td>"+(i+1)+"</td><td>"+e.name+"</td><td>"+(e.mobile||"-")+"</td><td>"+e.game+"</td><td>"+timeIn+"</td><td>"+timeOut+"</td><td>₹"+e.price+"</td><td>₹"+e.cash+"</td><td>₹"+e.online+"</td><td>₹"+(e.due||0)+"</td></tr>"}).join("");
+ openPrint("Crystal Report","<p><b>Date:</b> "+date+"</p><table><tr><th>S.No</th><th>Name</th><th>Mobile Number</th><th>Game</th><th>Time In</th><th>Time Out</th><th>Price</th><th>Cash</th><th>Online</th><th>Due</th></tr>"+rows+"</table><h3>Total: ₹"+t+" | Cash: ₹"+c+" | Online: ₹"+o+" | Due: ₹"+du+"</h3>");
 };
 window.payDue=async id=>{
  let e=allEntries.find(x=>x.id==id);if(!e)return;
