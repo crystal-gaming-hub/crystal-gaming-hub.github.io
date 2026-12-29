@@ -18,6 +18,10 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
 #menuBox button{margin:4px 0;text-align:left}
 #ownerBox{background:#333;border-radius:8px;padding:10px;margin-bottom:8px;text-align:center}
 #ownerName{font-size:18px;font-weight:bold;color:#4dd0e1;word-break:break-word}
+#ratesBox{display:none;position:fixed;inset:0;background:#111;z-index:9997;overflow:auto;padding:15px}
+.rateRow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.rateRow label{flex:1}
+.rateRow input{width:110px;margin:0;text-align:center}
 </style></head><body>
 <h1>Crystal Gaming Hub</h1>
  <button id="menuBtn" onclick="toggleMenu()" style="display:none;width:auto;position:fixed;top:10px;right:10px;z-index:9999">☰ Menu</button>
@@ -31,8 +35,15 @@ td,th{border:1px solid #444;padding:7px;text-align:left}
  <button id="monthly" style="background:#1565c0">🖨 Monthly Report</button>
  <button onclick="gameWise()" style="background:#ad1457">Game-wise Total</button>
  <button onclick="rateChart()" style="background:#ef6c00">Rate Chart</button>
+ <button onclick="editRates()" style="background:#6d4c41">✏️ Edit Rates</button>
  <button onclick="changePass()" style="background:#fb8c00">Change Password</button>
  <button onclick="doLogout()" style="background:#455a64">Logout</button>
+ </div>
+ <div id="ratesBox">
+ <h2 style="text-align:center;color:#4dd0e1">Edit Rates</h2>
+ <div id="ratesList"></div>
+ <button onclick="saveRates()" style="background:#2e7d32">Save Rates</button>
+ <button onclick="closeRates()" style="background:#455a64">Cancel</button>
  </div>
 <input id="cust" placeholder="Customer Name">
 <input id="mobile" type="tel" placeholder="Mobile Number (Optional)">
@@ -82,7 +93,39 @@ const fmtDate=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today=()=>fmtDate(new Date());
 const entryDate=e=>e.date||fmtDate(new Date(e.created||Date.now()));
 const splitTime=t=>{let p=String(t||"").split(/\s*to\s*/i);return[p[0]||"-",p[1]||"-"]};
-const RATES={"PS4 (1 Member)":150,"PS4 (2 Member)":200,"PS5 (1 Member)":200,"PS5 (2 Member)":300,"PS5 with Steering Wheel":500,"English Pool":300,"French Pool":250,"8 Ball Pool":100,"Racing Cars - Off-road":150,"Kids Soft Play - 1 Kid":250,"Kids Soft Play - 2 Kids":450,"Kids Soft Play - 3 Kids":650,"Kids Soft Play - 4 Kids":800,"Kids Soft Play - 5 Kids":1000,"Kids Soft Play - 6 Kids":1200};
+let RATES={"PS4 (1 Member)":150,"PS4 (2 Member)":200,"PS5 (1 Member)":200,"PS5 (2 Member)":300,"PS5 with Steering Wheel":500,"English Pool":300,"French Pool":250,"8 Ball Pool":100,"Racing Cars - Off-road":150,"Kids Soft Play - 1 Kid":250,"Kids Soft Play - 2 Kids":450,"Kids Soft Play - 3 Kids":650,"Kids Soft Play - 4 Kids":800,"Kids Soft Play - 5 Kids":1000,"Kids Soft Play - 6 Kids":1200};
+try{let saved=JSON.parse(localStorage.getItem("rates")||"{}");Object.keys(RATES).forEach(k=>{if(saved[k]>0)RATES[k]=saved[k]})}catch(e){}
+function applyRates(){
+ [...$("game").options].forEach(op=>{
+  if(!op.dataset.name){
+   let m=op.text.match(/^(.*) - ₹\d+(.*)$/);
+   op.dataset.name=m[1];op.dataset.unit=m[2]||"";
+  }
+  let name=op.dataset.name;
+  if(RATES[name]>0){op.value=RATES[name];op.text=name+" - ₹"+RATES[name]+op.dataset.unit;}
+ });
+ autoPrice();
+}
+window.editRates=()=>{
+ hideMenu();
+ $("ratesList").innerHTML=Object.keys(RATES).map((k,i)=>{
+  let unit=k.includes("8 Ball")?"/30 min":k.includes("Racing")?"":"/hr";
+  return "<div class='rateRow'><label>"+k+" (₹"+unit+")</label><input type='number' id='rate_"+i+"' data-game='"+k.replace(/'/g,"")+"' value='"+RATES[k]+"'></div>"}).join("");
+ $("ratesBox").style.display="block";
+};
+window.closeRates=()=>{$("ratesBox").style.display="none"};
+window.saveRates=async()=>{
+ let inputs=[...document.querySelectorAll("#ratesList input")];
+ for(let inp of inputs){
+  if(!(Number(inp.value)>0))return alert("Enter correct rate for "+inp.dataset.game);
+ }
+ inputs.forEach(inp=>{RATES[inp.dataset.game]=Number(inp.value)});
+ localStorage.setItem("rates",JSON.stringify(RATES));
+ applyRates();
+ closeRates();
+ try{await setDoc(doc(db,"settings","rates"),{rates:RATES})}catch(e){}
+ alert("Rates saved. Main system me naya rate lag gaya.");
+};
 let ownerName=localStorage.getItem("ownerName")||"";
 function showOwner(){$("ownerName").textContent=ownerName||"Set your name"}
 showOwner();
@@ -129,7 +172,7 @@ function autoPrice(){
  $("price").value=calc(+$("game").value,!!$("game").selectedOptions[0].dataset.half,mins(),+$("socks").value||0,+$("discount").value||0);
 }
 ["game","sh","sm","eh","em","socks","discount"].forEach(id=>$(id).addEventListener("input",autoPrice));
-autoPrice();
+applyRates();
 $("add").onclick=async()=>{
  let p=+$("price").value||0,c=+$("cash").value||0,o=+$("online").value||0;
  if(!$("cust").value.trim())return alert("Enter Customer name");
@@ -137,7 +180,7 @@ $("add").onclick=async()=>{
  if(mins()&&c+o>p)return alert("Cash + Online, more than price");
  if(Notification&&Notification.permission==="default")Notification.requestPermission();
  try{
- await addDoc(collection(db,"entries"),{name:$("cust").value,mobile:$("mobile").value.trim(),game:$("game").selectedOptions[0].text.split(" - ₹")[0],rate:+$("game").value,half:!!$("game").selectedOptions[0].dataset.half,time:timeText(),price:p,total:p+(+$("discount").value||0),discount:+$("discount").value||0,cash:c,online:o,due:Math.max(0,p-c-o),socks:+$("socks").value||0,date:today(),endAt:endAt(),created:Date.now()});
+ await addDoc(collection(db,"entries"),{name:$("cust").value,mobile:$("mobile").value.trim(),game:$("game").selectedOptions[0].dataset.name||$("game").selectedOptions[0].text.split(" - ₹")[0],rate:+$("game").value,half:!!$("game").selectedOptions[0].dataset.half,time:timeText(),price:p,total:p+(+$("discount").value||0),discount:+$("discount").value||0,cash:c,online:o,due:Math.max(0,p-c-o),socks:+$("socks").value||0,date:today(),endAt:endAt(),created:Date.now()});
  ["cust","mobile","sh","sm","eh","em","cash","online","discount","socks"].forEach(id=>$(id).value="");
  autoPrice();
  }catch(e){alert("Not saved: "+e.message)}
@@ -301,14 +344,14 @@ window.payDue=async id=>{
  let discount=+prompt("Discount Rs",e.discount||0)||0;
  let m=time.match(/(\d{1,2}):(\d{2})\s*to\s*(\d{1,2}):(\d{2})/);
  let suggested=e.price;
- if(m)suggested=calc(e.rate||RATES[game]||0,e.half||game.includes("8 Ball"),dur(+m[1],+m[2],+m[3],+m[4]),e.socks||0,discount);
+ if(m)suggested=calc(RATES[game]||e.rate||0,game.includes("8 Ball"),dur(+m[1],+m[2],+m[3],+m[4]),e.socks||0,discount);
  let price=Number(prompt("Amount Rs",suggested));if(!(price>=0))return alert("Enter correct amount");
  let cash=Number(prompt("Cash Paid Rs",e.cash));if(!(cash>=0))return alert("Enter correct amount");
  let online=Number(prompt("Online Paid Rs",e.online));if(!(online>=0))return alert("Enter correct amount");
  let due=Math.max(0,price-cash-online);
  let{id:old,...data}=e;
  await deleteDoc(doc(db,"entries",id));
- await addDoc(collection(db,"entries"),{...data,name,mobile:mobile.trim(),game,time,price,total:price+discount,cash,online,discount,due});
+ await addDoc(collection(db,"entries"),{...data,name,mobile:mobile.trim(),game,time,rate:RATES[game]||e.rate,price,total:price+discount,cash,online,discount,due});
  alert("Saved. Remaining Due Rs"+due);
 };
 function beep(){
@@ -340,6 +383,14 @@ if(u){
    },e=>auth.currentUser&&alert("Record not loaded: "+e.message));
    onSnapshot(doc(db,"settings","owner"),s=>{
     if(s.exists()&&s.data().name){ownerName=s.data().name;localStorage.setItem("ownerName",ownerName);showOwner();}
+   },()=>{});
+   onSnapshot(doc(db,"settings","rates"),s=>{
+    if(s.exists()&&s.data().rates){
+     let saved=s.data().rates;
+     Object.keys(RATES).forEach(k=>{if(saved[k]>0)RATES[k]=saved[k]});
+     localStorage.setItem("rates",JSON.stringify(RATES));
+     applyRates();
+    }
    },()=>{});
   }
  } else { $("loginBox").style.display="flex";hideMenu(); }
